@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Voltpark: find parking and EV charging nearby and send a reservation request.">
+<title>Voltpark: Park and charge, sorted</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='20' font-size='20'>⚡</text></svg>">
+<style>
+:root{--bg:#0f1b1a;--card:#162826;--line:#25403c;--ink:#eaf6f2;--mute:#8fb0a8;--accent:#ffc83d;--ok:#4be3a5;--bad:#ff7a6b}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 5vw;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0f1b1af2;z-index:5}
+.logo{font-weight:800;font-size:22px}.logo b{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:var(--accent);color:#1a1400;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer}
+.hero{padding:40px 5vw 8px}.hero h1{font-size:clamp(28px,5vw,46px);margin:0 0 6px;line-height:1.1}.hero p{color:var(--mute);margin:0;max-width:560px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;padding:18px 5vw 0}.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 18px}.stat b{font-size:22px;display:block}.stat span{color:var(--mute);font-size:13px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;padding:20px 5vw 6px}
+.tools input,.tools select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.tools input{flex:1;min-width:200px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:6px 5vw}.chip{background:none;border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer;color:var(--mute)}.chip.on{background:var(--ink);color:#0f1b1a;border-color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,1fr);gap:20px;padding:14px 5vw 40px}
+@media(max-width:860px){main{grid-template-columns:1fr}.map{order:-1}}
+.list{display:flex;flex-direction:column;gap:12px}
+.spot{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer}.spot.on{border-color:var(--accent)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.name{font-weight:700}.price{font-weight:800;color:var(--accent)}.price small{color:var(--mute);font-weight:400}
+.meta{color:var(--mute);font-size:14px;margin:4px 0 10px}.open{color:var(--ok)}.open.low{color:var(--bad)}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin-right:6px}
+.acts{display:flex;gap:8px;align-items:center}.acts a{color:var(--mute);font-size:14px;margin-left:auto}
+.map{position:sticky;top:76px;align-self:start}.map iframe{width:100%;height:min(70vh,520px);border:0;border-radius:16px;background:var(--card)}
+.empty{color:var(--mute);padding:30px;text-align:center;border:1px dashed var(--line);border-radius:16px}
+footer{color:var(--mute);font-size:13px;padding:20px 5vw 40px;border-top:1px solid var(--line)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(440px,92vw);padding:22px}dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px}dialog label{display:block;margin:10px 0 4px;font-size:14px;color:var(--mute)}
+dialog input,dialog select,dialog textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}dialog textarea{min-height:90px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,40px);background:var(--ink);color:#0f1b1a;padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;max-width:92vw;z-index:20}.toast.show{opacity:1;transform:translate(-50%,0)}
+</style></head><body>
+<header><div class="logo">volt<b>park</b> ⚡</div><div><button class="ghost" id="myReq">My requests: <span id="cnt">0</span></button> <button class="btn" id="repBtn">Report an issue</button></div></header>
+<section class="hero"><h1>Find parking and EV charging, before you leave.</h1><p>Browse nearby spots, compare prices, get directions and send a reservation request in one tap.</p></section>
+<section class="stats"><div class="stat"><b id="sSpots">0</b><span>spots shown</span></div><div class="stat"><b id="sOpen">0</b><span>open spaces</span></div><div class="stat"><b id="sFast">0</b><span>fast chargers</span></div></section>
+<div class="tools"><input id="q" type="search" placeholder="Search a street or place…" aria-label="Search"><select id="sort" aria-label="Sort"><option value="distance">Nearest first</option><option value="price">Cheapest first</option><option value="open">Most open</option></select></div>
+<div class="chips" id="chips"></div>
+<main><div class="list" id="list" aria-live="polite"></div><div class="map"><iframe id="map" title="Map" loading="lazy"></iframe></div></main>
+<footer>Spots, prices and availability are sample data. A reservation here is a request saved to the site database, not a confirmed booking with an operator.</footer>
+<dialog id="dlg"><h2>Report an issue</h2><form id="form">
+<label for="t">What looks wrong?</label><select id="t" required><option value="">Choose…</option><option>Parking availability</option><option>Charger unavailable or broken</option><option>Wrong price or connector</option><option>Incorrect location</option><option>Other</option></select>
+<label for="p">Place or street</label><input id="p" required maxlength="180">
+<label for="d">Details (no personal info, please)</label><textarea id="d" required maxlength="3000"></textarea>
+<div class="acts" style="margin-top:14px"><button class="btn" type="submit">Send report</button><button class="ghost" type="button" id="cancel">Cancel</button></div></form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const spots=[
+{id:1,name:"Hayes Valley Garage",type:"Parking",price:6,unit:"/hr",dist:.2,open:14,meta:"Covered · 24h"},
+{id:2,name:"Civic Center Charge",type:"Charging",price:.42,unit:"/kWh",dist:.4,open:3,meta:"CCS · Type 2",fast:1},
+{id:3,name:"Market St Lot",type:"Parking",price:9,unit:"/hr",dist:.6,open:2,meta:"Open air · EV bays"},
+{id:4,name:"Mission Supercharge Hub",type:"Charging",price:.38,unit:"/kWh",dist:.9,open:8,meta:"CCS · NACS",fast:1},
+{id:5,name:"SoMa Street Meters",type:"Parking",price:4,unit:"/hr",dist:1.1,open:21,meta:"2h limit"},
+{id:6,name:"Marina Green Chargers",type:"Charging",price:.3,unit:"/kWh",dist:1.8,open:5,meta:"Level 2 · Type 1"}];
+const $=id=>document.getElementById(id);let f="All",sel=2,hist=[];
+try{hist=JSON.parse(localStorage.getItem("vpHist")||"[]")}catch{}
+$("cnt").textContent=hist.length;
+$("chips").innerHTML=["All","Parking","Charging","Fast"].map(c=>`<button class="chip${c==="All"?" on":""}" data-f="${c}">${c==="Fast"?"⚡ Fast charging":c}</button>`).join("");
+$("chips").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;f=b.dataset.f;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===b));draw()};
+$("q").oninput=draw;$("sort").onchange=draw;
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),3500)}
+function map(){const s=spots.find(x=>x.id===sel);$("map").src="https://maps.google.com/maps?q="+encodeURIComponent((s?s.name:"parking")+" San Francisco")+"&z=15&output=embed"}
+function draw(){const q=$("q").value.toLowerCase().trim(),so=$("sort").value;
+let r=spots.filter(s=>(f==="All"||s.type===f||(f==="Fast"&&s.fast))&&(s.name+" "+s.meta).toLowerCase().includes(q));
+r.sort((a,b)=>so==="price"?a.price-b.price:so==="open"?b.open-a.open:a.dist-b.dist);
+$("sSpots").textContent=r.length;$("sOpen").textContent=r.reduce((n,s)=>n+s.open,0);$("sFast").textContent=r.filter(s=>s.fast).length;
+$("list").innerHTML=r.length?r.map(s=>`<div class="spot${s.id===sel?" on":""}" data-id="${s.id}"><div class="row"><span class="name">${s.name}</span><span class="price">$${s.price}<small>${s.unit}</small></span></div>
+<div class="meta"><span class="tag">${s.type}</span>${s.dist} mi · <span class="open${s.open<4?" low":""}">${s.open} open</span> · ${s.meta}</div>
+<div class="acts"><button class="btn" data-res="${s.id}">${s.type==="Parking"?"Reserve":"Charge here"}</button><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.name+" San Francisco")}">Directions ↗</a></div></div>`).join(""):'<div class="empty">No spots match. Try another search or filter.</div>'}
+$("list").onclick=async e=>{const rb=e.target.closest("[data-res]");
+if(rb){e.stopPropagation();const s=spots.find(x=>x.id==rb.dataset.res);rb.disabled=true;
+try{const r=await fetch("/api/reservations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({stationId:s.id,stationName:s.name,type:s.type})});
+if(!r.ok)throw 0;const j=await r.json();hist.unshift({id:j.id,name:s.name,at:j.createdAt});localStorage.setItem("vpHist",JSON.stringify(hist.slice(0,30)));$("cnt").textContent=hist.length;toast("Request saved for "+s.name+". It is not an operator-confirmed booking.")}
+catch{toast("Could not save your request. Please try again.")}finally{rb.disabled=false}return}
+const c=e.target.closest(".spot");if(c&&!e.target.closest("a")){sel=+c.dataset.id;draw();map()}};
+$("myReq").onclick=()=>toast(hist.length?"Last request: "+hist[0].name:"You have no requests yet.");
+$("repBtn").onclick=()=>$("dlg").showModal();$("cancel").onclick=()=>$("dlg").close();
+$("form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;
+try{const r=await fetch("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:$("t").value,place:$("p").value.trim(),details:$("d").value.trim()})});
+if(!r.ok)throw 0;$("dlg").close();e.target.reset();toast("Thanks, your report was saved.")}catch{toast("Report could not be saved. Please try again.")}finally{b.disabled=false}};
+draw();map();
+</script></body></html>
